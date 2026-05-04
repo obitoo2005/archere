@@ -1,0 +1,12 @@
+node_modules
+.next
+out
+dist
+build
+*.db
+*.db-journal
+.env
+.env.local
+prisma/dev.db*
+contracts/build
+.DS_Store

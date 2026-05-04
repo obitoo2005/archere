@@ -1,0 +1,75 @@
+// Prisma schema. Swap to "postgresql" by changing provider + DATABASE_URL.
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String   @id @default(cuid())
+  email         String   @unique
+  username      String   @unique
+  passwordHash  String
+  walletAddress String   @unique
+  encryptedKey  String   // base64(iv|ciphertext|tag) of AES-256-GCM(privKey)
+  createdAt     DateTime @default(now())
+
+  txsSent       Tx[]     @relation("Sent")
+  txsReceived   Tx[]     @relation("Received")
+  requests      PaymentRequest[] @relation("Requested")
+  paid          PaymentRequest[] @relation("Payer")
+}
+
+model Tx {
+  id          String   @id @default(cuid())
+  hash        String   @unique
+  fromUserId  String?
+  fromUser    User?    @relation("Sent", fields: [fromUserId], references: [id])
+  toUserId    String?
+  toUser      User?    @relation("Received", fields: [toUserId], references: [id])
+  fromAddr    String
+  toAddr      String
+  amountRaw   String   // BigInt as string (USDC 6 dec raw)
+  memo        String?
+  ref         String?
+  status      String   @default("pending") // pending|confirmed|failed
+  blockNumber Int?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([fromAddr])
+  @@index([toAddr])
+  @@index([status])
+}
+
+model EmailOtp {
+  id         String   @id @default(cuid())
+  email      String
+  purpose    String   // "signup" | "login"
+  codeHash   String   // sha256(code)
+  context    String   // JSON: { username, passwordHash, ... } for signup; { userId } for login
+  attempts   Int      @default(0)
+  expiresAt  DateTime
+  consumedAt DateTime?
+  createdAt  DateTime @default(now())
+
+  @@index([email])
+  @@index([expiresAt])
+}
+
+model PaymentRequest {
+  id           String   @id @default(cuid())
+  code         String   @unique  // short shareable code
+  requesterId  String
+  requester    User     @relation("Requested", fields: [requesterId], references: [id])
+  payerId      String?
+  payer        User?    @relation("Payer", fields: [payerId], references: [id])
+  amountRaw    String
+  memo         String?
+  status       String   @default("open") // open|paid|cancelled
+  txHash       String?
+  createdAt    DateTime @default(now())
+}
